@@ -72,6 +72,13 @@ the matching Discourse lint dependencies by running
 `BUNDLE_GEMFILE="$PWD/Gemfile" bin/lint --fix <changed-files>` from the Discourse
 root. The plugin's standalone lint dependencies may be older.
 
+### Sync projects on demand
+
+An administrator can open **Edit Category → Settings → Jira** and select
+**Sync Jira projects now**. The button refreshes the category's project and
+issue type choices using the configured Jira account. The scheduled sync
+continues to run every four hours.
+
 ### Webhook
 
 Set a secret token to verify the incoming webhooks from Jira.

@@ -3,6 +3,7 @@
 DiscourseJira::Engine.routes.draw do
   get "/issues/preflight" => "issues#preflight"
   get "/issue/createmeta" => "issues#fields"
+  post "/projects/sync" => "issues#sync_projects"
   post "/issues" => "issues#create"
   post "/issues/attach" => "issues#attach"
   post "/issues/webhook" => "issues#webhook"

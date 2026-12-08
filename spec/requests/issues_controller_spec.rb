@@ -15,7 +15,7 @@ describe DiscourseJira::IssuesController do
   end
 
   describe "#preflight" do
-    it "should return a list of projects and issue types" do
+    it "returns a list of projects and issue types" do
       sign_in(admin)
 
       project = DiscourseJira::Project.create!(uid: 1, key: "DIS", name: "Discourse")
@@ -39,6 +39,61 @@ describe DiscourseJira::IssuesController do
           ],
         },
       )
+    end
+  end
+
+  describe "#sync_projects" do
+    it "syncs Jira projects and issue types immediately for admins" do
+      sign_in(admin)
+      issue_type = { id: "3", name: "Task", subtask: false }
+      project = { id: "100", key: "TEST", name: "Test Project" }
+
+      stub_request(:get, "https://example.com/rest/api/2/issuetype").to_return(
+        status: 200,
+        body: [issue_type].to_json,
+      )
+      stub_request(:get, "https://example.com/rest/api/2/project?expand=issueTypes").to_return(
+        status: 200,
+        body: [project].to_json,
+      )
+      stub_request(:get, "https://example.com/rest/api/2/project/100?expand=issueTypes").to_return(
+        status: 200,
+        body: project.merge(issueTypes: [issue_type]).to_json,
+      )
+
+      post "/jira/projects/sync.json"
+
+      expect(response.status).to eq(200)
+      expect(response.parsed_body["projects"]).to match(
+        [
+          {
+            "id" => an_instance_of(Integer),
+            "key" => "TEST",
+            "name" => "Test Project",
+            "issue_types" => [{ "id" => an_instance_of(Integer), "name" => "Task" }],
+          },
+        ],
+      )
+    end
+
+    it "rejects non-admins even when they can create Jira issues" do
+      SiteSetting.discourse_jira_allowed_groups =
+        "#{Group::AUTO_GROUPS[:admins]}|#{Group::AUTO_GROUPS[:everyone]}"
+      sign_in(user)
+
+      post "/jira/projects/sync.json"
+
+      expect(response.status).to eq(403)
+    end
+
+    it "reports Jira failures without claiming a successful sync" do
+      sign_in(admin)
+      stub_request(:get, "https://example.com/rest/api/2/issuetype").to_return(status: 403)
+
+      post "/jira/projects/sync.json"
+
+      expect(response.status).to eq(422)
+      expect(response.parsed_body["errors"]).to eq([I18n.t("discourse_jira.project_sync_failed")])
     end
   end
 

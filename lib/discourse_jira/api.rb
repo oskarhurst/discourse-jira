@@ -116,11 +116,19 @@ module DiscourseJira
       make_request(endpoint) { |uri, headers| FinalDestination::HTTP::Get.new(uri, headers) }
     end
 
-    def self.getJSON(endpoint)
+    def self.getJSON(endpoint, raise_on_error: false)
       response = get(endpoint)
 
       if response.code != "200"
-        invalid_response_exception(response, message: INVALID_RESPONSE, env: { endpoint: endpoint })
+        error =
+          invalid_response_exception(
+            response,
+            message: INVALID_RESPONSE,
+            env: {
+              endpoint: endpoint,
+            },
+          )
+        raise error if raise_on_error
         return { error: INVALID_RESPONSE }
       end
 

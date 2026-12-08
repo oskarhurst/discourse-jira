@@ -30,17 +30,19 @@ module DiscourseJira
       ::Jobs.enqueue_in(delay, :sync_jira_project, project_uid: self.uid)
     end
 
-    def self.sync!
-      json_response = Api.getJSON("project?expand=issueTypes")
+    def self.sync!(immediate: false)
+      json_response = Api.getJSON("project?expand=issueTypes", raise_on_error: immediate)
       return if (json_response.is_a?(Hash) && json_response.has_key?(:error))
 
       json_response.each do |data|
         project = find_or_initialize_by(uid: data[:id])
 
-        if data[:issueTypes].blank?
-          project.enqueue_sync_job
-        else
+        if data[:issueTypes].present?
           project.sync_issue_types!(data)
+        elsif immediate
+          ::Jobs::SyncJiraProject.new.execute(project_uid: project.uid, raise_on_error: true)
+        else
+          project.enqueue_sync_job
         end
       end
     end

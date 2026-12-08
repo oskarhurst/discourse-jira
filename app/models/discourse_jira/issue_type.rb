@@ -10,8 +10,8 @@ module DiscourseJira
     has_many :project_issue_types, dependent: :destroy
     has_many :projects, through: :project_issue_types
 
-    def self.sync!
-      json_response = Api.getJSON("issuetype")
+    def self.sync!(raise_on_error: false)
+      json_response = Api.getJSON("issuetype", raise_on_error: raise_on_error)
       return if (json_response.is_a?(Hash) && json_response.has_key?(:error))
 
       json_response.each do |data|
