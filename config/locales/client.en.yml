@@ -21,6 +21,8 @@ en:
       issue_creation_error: "There was a problem creating your issue. Please submit a issue via your local territory’s standard process."
       category_setting:
         title: "Jira"
+        sync_projects: "Sync Jira projects now"
+        projects_synced: "Jira projects and issue types synced."
         project: "Project"
         issue_type: "Issue type"
         num_likes_auto_create_issue: "Number of likes to automatically create a Jira issue:"

@@ -3,10 +3,12 @@ import { tracked } from "@glimmer/tracking";
 import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
+import { service } from "@ember/service";
 import withEventValue from "discourse/helpers/with-event-value";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import ComboBox from "discourse/select-kit/components/combo-box";
+import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
 
 export default class JiraSettings extends Component {
@@ -14,14 +16,17 @@ export default class JiraSettings extends Component {
     return container.siteSettings.discourse_jira_enabled;
   }
 
+  @service currentUser;
+
   @tracked loading = false;
+  @tracked projectsSynced = false;
   @tracked projects = [];
   @tracked projectId = null;
   @tracked issueTypeId = null;
 
   constructor() {
     super(...arguments);
-    this.preflightChecks();
+    this.#loadProjects("/jira/issues/preflight");
   }
 
   get category() {
@@ -46,17 +51,26 @@ export default class JiraSettings extends Component {
   }
 
   @action
-  async preflightChecks() {
+  async syncProjects() {
+    this.projectsSynced = false;
+    this.projectsSynced = await this.#loadProjects("/jira/projects/sync", {
+      type: "POST",
+    });
+  }
+
+  async #loadProjects(url, options = {}) {
     this.loading = true;
     try {
-      const result = await ajax("/jira/issues/preflight");
+      const result = await ajax(url, options);
       if (result.projects) {
         this.projects = result.projects;
         this.projectId = this.category.custom_fields.jira_project_id;
         this.issueTypeId = this.category.custom_fields.jira_issue_type_id;
       }
+      return true;
     } catch (error) {
       popupAjaxError(error);
+      return false;
     } finally {
       this.loading = false;
     }
@@ -65,6 +79,20 @@ export default class JiraSettings extends Component {
   <template>
     <div class="jira-settings">
       <h3>{{i18n "discourse_jira.category_setting.title"}}</h3>
+      {{#if this.currentUser.admin}}
+        <DButton
+          class="btn-default"
+          @action={{this.syncProjects}}
+          @icon="arrows-rotate"
+          @isLoading={{this.loading}}
+          @label="discourse_jira.category_setting.sync_projects"
+        />
+        {{#if this.projectsSynced}}
+          <p role="status">{{i18n
+              "discourse_jira.category_setting.projects_synced"
+            }}</p>
+        {{/if}}
+      {{/if}}
       <section class="field jira-project">
         <label>{{i18n "discourse_jira.category_setting.project"}}</label>
         <div class="controls">

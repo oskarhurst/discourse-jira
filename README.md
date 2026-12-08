@@ -17,6 +17,13 @@ Set the values for site settings below before enabling the plugin.
 - discourse_jira_enabled: Enable the Jira plugin for Discourse.
 - discourse_jira_allowed_groups: Select the groups you want to allow to use this plugin (defaults to Admins).
 
+### Sync projects on demand
+
+An administrator can open **Edit Category → Settings → Jira** and select
+**Sync Jira projects now**. The button refreshes the category's project and
+issue type choices using the configured Jira account. The scheduled sync
+continues to run every four hours.
+
 ### Webhook
 
 Set a secret token to verify the incoming webhooks from Jira.

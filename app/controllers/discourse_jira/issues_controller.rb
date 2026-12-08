@@ -5,7 +5,8 @@ module DiscourseJira
     requires_plugin DiscourseJira::PLUGIN_NAME
 
     before_action :ensure_logged_in, except: [:webhook]
-    before_action :ensure_can_create_jira_issue, except: [:webhook]
+    before_action :ensure_admin, only: [:sync_projects]
+    before_action :ensure_can_create_jira_issue, except: %i[webhook sync_projects]
     before_action :ensure_can_add_jira_issue_to_post, only: %i[create attach]
 
     skip_before_action :check_xhr,
@@ -15,14 +16,22 @@ module DiscourseJira
                        only: [:webhook]
 
     def preflight
-      render json: {
-               projects:
-                 ActiveModel::ArraySerializer.new(
-                   Project.all,
-                   each_serializer: JiraProjectSerializer,
-                 ).as_json,
-               email: current_user.email,
-             }
+      render_projects
+    end
+
+    def sync_projects
+      hijack do
+        IssueType.sync!(raise_on_error: true)
+        Project.sync!(immediate: true)
+        render_projects
+      rescue InvalidApiResponse,
+             InvalidURI,
+             JSON::ParserError,
+             OpenSSL::SSL::SSLError,
+             SystemCallError,
+             ::Jobs::SyncJiraProject::RateLimited
+        render_json_error(I18n.t("discourse_jira.project_sync_failed"), status: 422)
+      end
     end
 
     def fields
@@ -201,6 +210,17 @@ module DiscourseJira
     end
 
     private
+
+    def render_projects
+      render json: {
+               projects:
+                 ActiveModel::ArraySerializer.new(
+                   Project.all,
+                   each_serializer: JiraProjectSerializer,
+                 ).as_json,
+               email: current_user.email,
+             }
+    end
 
     def project
       @project ||= Project.find_by(id: params[:project_id])

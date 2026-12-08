@@ -30,7 +30,10 @@ module ::Jobs
       when "200"
         project.sync_issue_types!(JSON.parse(response.body, symbolize_names: true))
       else
-        DiscourseJira::Api.invalid_response_exception(response)
+        error = DiscourseJira::Api.invalid_response_exception(response)
+        raise error if args[:raise_on_error]
+
+        error
       end
     end
   end
